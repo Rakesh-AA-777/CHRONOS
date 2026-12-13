@@ -3,6 +3,8 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const STORAGE_KEY = 'chronos.preferences.v1';
+  const JOURNAL_KEY = 'chronos.journal.v1';
+  const SESSION_KEY = 'chronos.focus.sessions.v1';
   const defaults = { showSeconds: true, dimScene: false, reduceMotion: false, scene: 'lake', sound: 'rain', volume: 35 };
   let preferences = { ...defaults };
   try { preferences = { ...defaults, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') }; } catch { /* Use defaults when storage is unavailable. */ }
@@ -39,7 +41,7 @@
     toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
   }
 
-  const panelIds = ['soundPanel', 'scenePanel', 'musicPanel', 'settingsPanel'];
+  const panelIds = ['soundPanel', 'scenePanel', 'focusPanel', 'musicPanel', 'journalPanel', 'settingsPanel'];
   function closePanels() { panelIds.forEach(id => { $(`#${id}`).hidden = true; }); }
   function openPanel(id) {
     const panel = $(`#${id}`);
@@ -57,7 +59,7 @@
     closePanels();
   });
 
-  const sceneNames = { lake: 'MIDNIGHT LAKE', cosmos: 'QUIET UNIVERSE', dusk: 'LAST LIGHT' };
+  const sceneNames = { lake: 'MIDNIGHT LAKE', cosmos: 'QUIET UNIVERSE', dusk: 'LAST LIGHT', rain: 'RAIN WINDOW', aurora: 'AURORA FIELD', forest: 'FOREST MIST' };
   function setScene(scene) {
     if (!sceneNames[scene]) return;
     preferences.scene = scene;
@@ -79,6 +81,8 @@
   let deadline = 0;
   let running = false;
   let timerInterval;
+  let sessionHistory = [];
+  try { sessionHistory = JSON.parse(localStorage.getItem(SESSION_KEY) || '[]'); if (!Array.isArray(sessionHistory)) sessionHistory = []; } catch { sessionHistory = []; }
   const formatTime = value => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
   function renderTimer() {
     remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -125,19 +129,57 @@
     focusStrip.classList.remove('running');
     focusState.textContent = 'Session complete';
     focusToggle.setAttribute('aria-label', 'Start focus timer');
+    recordFocusSession();
     $('#timerFinish').hidden = false;
     try { navigator.vibrate?.([100, 80, 100]); } catch { /* Vibration is optional. */ }
   }
   focusToggle.addEventListener('click', () => running ? pauseTimer() : startTimer());
   $('#focusReset').addEventListener('click', resetTimer);
-  $('#focusPreset').addEventListener('click', () => {
-    const presets = [25, 45, 60, 15];
-    const next = presets[(presets.indexOf(focusDuration / 60) + 1) % presets.length];
-    focusDuration = next * 60;
-    $('#focusPreset').textContent = `${next} MIN`;
+  function selectFocusDuration(minutes) {
+    const value = Math.round(Number(minutes));
+    if (!Number.isFinite(value) || value < 5 || value > 180) { showToast('Choose a duration between 5 and 180 minutes.'); return false; }
+    focusDuration = value * 60;
+    $('#focusPreset').textContent = value + ' MIN';
+    $('#focusCustomMinutes').value = String(value);
+    $$('[data-focus-minutes]').forEach(button => button.classList.toggle('active', Number(button.dataset.focusMinutes) === value));
     resetTimer();
+    return true;
+  }
+  $('#focusPreset').addEventListener('click', () => openPanel('focusPanel'));
+  $$('[data-focus-minutes]').forEach(button => button.addEventListener('click', () => {
+    selectFocusDuration(button.dataset.focusMinutes);
+    showToast(button.dataset.focusMinutes + '-minute focus selected.');
+  }));
+  $('#applyCustomFocus').addEventListener('click', () => {
+    if (selectFocusDuration($('#focusCustomMinutes').value)) showToast('Custom focus duration saved.');
   });
+  function toggleFocusMode(force) {
+    const appRoot = $('.app');
+    const enabled = typeof force === 'boolean' ? force : !appRoot.classList.contains('focus-mode');
+    appRoot.classList.toggle('focus-mode', enabled);
+    $('#focusModeButton').setAttribute('aria-pressed', String(enabled));
+    $('#focusModeButton').textContent = enabled ? 'EXIT' : 'DEEP';
+    if (enabled) closePanels();
+  }
+  $('#focusModeButton').addEventListener('click', () => toggleFocusMode());
+  $('#startDeepFocus').addEventListener('click', () => { closePanels(); toggleFocusMode(true); if (!running) startTimer(); });
   $('#finishClose').addEventListener('click', () => { $('#timerFinish').hidden = true; resetTimer(); });
+
+  function localDayKey(date = new Date()) {
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  }
+  function renderFocusStats() {
+    const today = sessionHistory.filter(session => session.day === localDayKey());
+    $('#focusSessionCount').textContent = String(today.length);
+    $('#focusMinutesToday').textContent = String(today.reduce((sum, session) => sum + Number(session.minutes || 0), 0));
+  }
+  function recordFocusSession() {
+    sessionHistory.push({ id: Date.now(), day: localDayKey(), completedAt: new Date().toISOString(), minutes: Math.round(focusDuration / 60) });
+    if (sessionHistory.length > 500) sessionHistory = sessionHistory.slice(-500);
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(sessionHistory)); } catch { showToast('Focus stats could not be saved in this browser.'); }
+    renderFocusStats();
+  }
+  renderFocusStats();
 
   // Fullscreen works in modern Chrome and gracefully falls back to a hint.
   const fullscreenButton = $('#fullscreenButton');
@@ -185,13 +227,19 @@
     soundNodes = [];
   }
   function connectNode(node) { node.connect(masterGain); soundNodes.push(node); return node; }
-  function makeNoise({ filterType = 'lowpass', frequency = 900, q = 0.4, gain = 0.6 } = {}) {
+  function makeNoise({ filterType = 'lowpass', frequency = 900, q = 0.4, gain = 0.6, pulseRate = 0 } = {})
     const ctx = getAudioContext();
     const source = ctx.createBufferSource(); source.buffer = noiseBuffer; source.loop = true;
     const filter = ctx.createBiquadFilter(); filter.type = filterType; filter.frequency.value = frequency; filter.Q.value = q;
     const volume = ctx.createGain(); volume.gain.value = gain;
     source.connect(filter); filter.connect(volume); volume.connect(masterGain); source.start();
     soundNodes.push(source, filter, volume);
+    if (pulseRate > 0) {
+      const lfo = ctx.createOscillator(); const depth = ctx.createGain();
+      lfo.frequency.value = pulseRate; depth.gain.value = gain * .28;
+      lfo.connect(depth); depth.connect(volume.gain); lfo.start();
+      soundNodes.push(lfo, depth);
+    }
   }
   function makeTone(frequency, gain, type = 'sine', detune = 0) {
     const ctx = getAudioContext();
@@ -210,6 +258,14 @@
       makeNoise({ filterType: 'lowpass', frequency: 380, q: .8, gain: .9 });
       makeNoise({ filterType: 'bandpass', frequency: 620, q: .45, gain: .14 });
       makeTone(55, .025, 'sine');
+    } else if (preset === 'ocean') {
+      makeNoise({ filterType: 'lowpass', frequency: 430, q: .55, gain: .56, pulseRate: .075 });
+      makeNoise({ filterType: 'bandpass', frequency: 920, q: .7, gain: .12, pulseRate: .075 });
+      makeTone(58, .02, 'sine');
+    } else if (preset === 'fire') {
+      makeNoise({ filterType: 'lowpass', frequency: 1150, q: .75, gain: .36 });
+      makeNoise({ filterType: 'highpass', frequency: 1500, q: .5, gain: .07 });
+      makeTone(47, .018, 'sine');
     } else {
       makeNoise({ filterType: 'lowpass', frequency: 210, q: .6, gain: .18 });
       makeTone(110, .05, 'sine'); makeTone(164.81, .025, 'sine', -5); makeTone(220, .016, 'sine', 4);
@@ -229,7 +285,8 @@
     updateSoundGain();
     $('#soundToggle').setAttribute('aria-checked', String(soundEnabled));
     $('#soundButton').classList.toggle('sound-on', soundEnabled);
-    $('#soundTitle').textContent = soundEnabled ? preferences.sound.toUpperCase().replace('RAIN', 'RAIN').replace('WIND', 'WIND') : 'SOUND OFF';
+    const soundLabels = { rain: 'RAIN ROOM', wind: 'NIGHT AIR', space: 'DEEP SPACE', ocean: 'OCEAN SWELL', fire: 'EMBER ROOM' };
+    $('#soundTitle').textContent = soundEnabled ? (soundLabels[preferences.sound] || 'AMBIENCE') : 'SOUND OFF';
     $('#soundIndicator').style.opacity = soundEnabled ? '1' : '0';
   }
   $('#soundToggle').addEventListener('click', () => setSoundEnabled(!soundEnabled));
@@ -267,6 +324,59 @@
   $('#audioStop').addEventListener('click', () => { userAudio.pause(); userAudio.currentTime = 0; $('#audioToggle').textContent = 'Play'; });
   window.addEventListener('beforeunload', () => { if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl); });
 
+  // A quiet, browser-local time capsule. Entries never leave this device.
+  let journalEntries = [];
+  try { journalEntries = JSON.parse(localStorage.getItem(JOURNAL_KEY) || '[]'); if (!Array.isArray(journalEntries)) journalEntries = []; } catch { journalEntries = []; }
+  const journalText = $('#journalText');
+  function saveJournalStorage() {
+    try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(journalEntries)); }
+    catch { showToast('Journal storage is full or unavailable. Export your entries to keep a copy.'); }
+  }
+  function renderJournalEntries() {
+    const host = $('#journalEntries');
+    host.replaceChildren();
+    $('#journalEntryCount').textContent = journalEntries.length + ' saved';
+    if (!journalEntries.length) {
+      const empty = document.createElement('p'); empty.className = 'journal-empty';
+      empty.textContent = 'Your saved moments will live here.'; host.append(empty); return;
+    }
+    journalEntries.slice().sort((a, b) => Number(b.id) - Number(a.id)).slice(0, 12).forEach(entry => {
+      const article = document.createElement('article'); article.className = 'journal-entry';
+      const time = document.createElement('time');
+      const date = new Date(entry.createdAt);
+      time.textContent = Number.isNaN(date.getTime()) ? 'SAVED MOMENT' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+      const body = document.createElement('p'); body.textContent = String(entry.body || '');
+      const remove = document.createElement('button'); remove.className = 'journal-delete'; remove.type = 'button'; remove.textContent = '×';
+      remove.setAttribute('aria-label', 'Delete saved moment'); remove.title = 'Delete this moment';
+      remove.addEventListener('click', () => {
+        if (!window.confirm('Delete this saved moment?')) return;
+        journalEntries = journalEntries.filter(item => item.id !== entry.id);
+        saveJournalStorage(); renderJournalEntries(); showToast('Moment deleted.');
+      });
+      article.append(time, body, remove); host.append(article);
+    });
+  }
+  $('#journalToday').textContent = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()).toUpperCase();
+  journalText.addEventListener('input', () => { $('#journalCharCount').textContent = String(journalText.value.length); });
+  $('#journalSave').addEventListener('click', () => {
+    const body = journalText.value.trim();
+    if (!body) { showToast('Write a thought before saving it.'); journalText.focus(); return; }
+    journalEntries.push({ id: Date.now(), createdAt: new Date().toISOString(), body });
+    if (journalEntries.length > 500) journalEntries = journalEntries.slice(-500);
+    saveJournalStorage(); journalText.value = ''; $('#journalCharCount').textContent = '0';
+    renderJournalEntries(); showToast('Saved to your time capsule.');
+  });
+  $('#journalExport').addEventListener('click', () => {
+    if (!journalEntries.length) { showToast('Your time capsule is empty.'); return; }
+    const payload = JSON.stringify({ app: 'CHRONOS', exportedAt: new Date().toISOString(), entries: journalEntries }, null, 2);
+    const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'chronos-time-capsule-' + localDayKey() + '.json';
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Your time capsule has been exported.');
+  });
+  $('#journalButton').addEventListener('click', () => openPanel('journalPanel'));
+  renderJournalEntries();
+
   // Preferences panel.
   const showSeconds = $('#showSeconds'); const dimScene = $('#dimScene'); const reduceMotion = $('#reduceMotion');
   function applyPreferences() {
@@ -285,6 +395,8 @@
   dimScene.addEventListener('change', () => { preferences.dimScene = dimScene.checked; applyPreferences(); savePreferences(); });
   reduceMotion.addEventListener('change', () => { preferences.reduceMotion = reduceMotion.checked; applyPreferences(); savePreferences(); });
   $('#resetSettings').addEventListener('click', () => { preferences = { ...defaults }; applyPreferences(); resetTimer(); setSoundEnabled(false); savePreferences(); showToast('Preferences restored.'); });
+  if (!sceneNames[preferences.scene]) preferences.scene = defaults.scene;
+  if (!['rain', 'wind', 'space', 'ocean', 'fire'].includes(preferences.sound)) preferences.sound = defaults.sound;
   applyPreferences();
 
   // Compact keyboard controls are intentionally inactive while typing or selecting files.
@@ -294,6 +406,7 @@
     if (event.key.toLowerCase() === 'f' && !event.repeat) { event.preventDefault(); toggleFullscreen(); }
     if (event.key.toLowerCase() === 's' && !event.repeat) openPanel('settingsPanel');
     if (event.key.toLowerCase() === 'm' && !event.repeat) setSoundEnabled(!soundEnabled);
+    if (event.key.toLowerCase() === 'd' && !event.repeat) toggleFocusMode();
     if (event.code === 'Space' && !event.repeat && !$('#timerFinish').hidden) return;
     if (event.code === 'Space' && !event.repeat && !event.ctrlKey && !event.metaKey) { event.preventDefault(); running ? pauseTimer() : startTimer(); }
     if (event.key === 'Escape') closePanels();

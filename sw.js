@@ -1,5 +1,5 @@
-const CACHE = 'chronos-static-v1';
-const CORE = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest', './favicon.svg', './assets/app-icon-192.png', '/assets/app-icon-512.png', '/assets/midnight-lake.webp'];
+const CACHE = 'chronos-static-v2';
+const CORE = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest', './favicon.svg', './assets/app-icon-192.png', './assets/app-icon-512.png', './assets/midnight-lake.webp'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
 });

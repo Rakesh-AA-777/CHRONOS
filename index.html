@@ -20,6 +20,9 @@
     <div class="scene scene-lake active" data-scene="lake" aria-hidden="true"></div>
     <div class="scene scene-cosmos" data-scene="cosmos" aria-hidden="true"></div>
     <div class="scene scene-dusk" data-scene="dusk" aria-hidden="true"></div>
+    <div class="scene scene-rain" data-scene="rain" aria-hidden="true"></div>
+    <div class="scene scene-aurora" data-scene="aurora" aria-hidden="true"></div>
+    <div class="scene scene-forest" data-scene="forest" aria-hidden="true"></div>
     <div class="scene-vignette" aria-hidden="true"></div>
     <div class="grain" aria-hidden="true"></div>
 
@@ -56,7 +59,8 @@
           <span class="focus-state" id="focusState">Ready when you are</span>
         </div>
         <div class="focus-actions">
-          <button class="text-button" id="focusPreset">25 MIN</button>
+          <button class="text-button" id="focusPreset" title="Choose a focus duration">25 MIN</button>
+          <button class="text-button" id="focusModeButton" title="Toggle deep focus (D)" aria-pressed="false">DEEP</button>
           <button class="round-action primary-action" id="focusToggle" aria-label="Start focus timer" title="Start / pause (Space)">
             <svg class="play-icon" viewBox="0 0 24 24"><path d="m9 6 10 6-10 6V6Z"/></svg>
             <svg class="pause-icon" viewBox="0 0 24 24"><path d="M8 6v12M16 6v12"/></svg>
@@ -86,6 +90,11 @@
           <span class="dock-copy"><b>MUSIC</b><small>Bring your own sound</small></span>
           <span class="external-mark">↗</span>
         </button>
+        <span class="dock-divider"></span>
+        <button class="dock-item" id="journalButton" aria-label="Open time capsule journal">
+          <span class="dock-icon journal-icon"><svg viewBox="0 0 24 24"><path d="M5 4.5h14v15H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
+          <span class="dock-copy"><b>TIME CAPSULE</b><small>Keep a moment</small></span>
+        </button>
       </nav>
       <footer class="footer-line"><span>MAKE SPACE FOR WHAT MATTERS.</span><span class="footer-shortcuts">F <em>FULLSCREEN</em><i></i> SPACE <em>TIMER</em><i></i> M <em>SOUND</em></span></footer>
     </div>
@@ -97,6 +106,8 @@
         <button class="preset active" data-sound="rain"><span>☂</span><b>Rain room</b><small>Soft rainfall</small></button>
         <button class="preset" data-sound="wind"><span>◌</span><b>Night air</b><small>Gentle wind</small></button>
         <button class="preset" data-sound="space"><span>✧</span><b>Deep space</b><small>Warm ambient tone</small></button>
+        <button class="preset" data-sound="ocean"><span>≈</span><b>Ocean swell</b><small>Slow rolling water</small></button>
+        <button class="preset" data-sound="fire"><span>♨</span><b>Ember room</b><small>Soft, warm texture</small></button>
       </div>
       <label class="range-row"><span>AMBIENCE VOLUME</span><output id="ambienceValue">35%</output><input id="ambienceVolume" type="range" min="0" max="100" value="35" /></label>
       <p class="panel-note">Sound is generated in your browser. Press play once to enable audio.</p>
@@ -108,7 +119,26 @@
         <button class="scene-option selected" data-scene-choice="lake"><span class="scene-thumb thumb-lake"></span><span><b>Midnight lake</b><small>Still water · deep blue</small></span><span class="checkmark">✓</span></button>
         <button class="scene-option" data-scene-choice="cosmos"><span class="scene-thumb thumb-cosmos"></span><span><b>Quiet universe</b><small>Violet dusk · distant stars</small></span><span class="checkmark">✓</span></button>
         <button class="scene-option" data-scene-choice="dusk"><span class="scene-thumb thumb-dusk"></span><span><b>Last light</b><small>Warm horizon · soft haze</small></span><span class="checkmark">✓</span></button>
+        <button class="scene-option" data-scene-choice="rain"><span class="scene-thumb thumb-rain"></span><span><b>Rain window</b><small>Midnight glass · falling rain</small></span><span class="checkmark">✓</span></button>
+        <button class="scene-option" data-scene-choice="aurora"><span class="scene-thumb thumb-aurora"></span><span><b>Aurora field</b><small>Slow light · open sky</small></span><span class="checkmark">✓</span></button>
+        <button class="scene-option" data-scene-choice="forest"><span class="scene-thumb thumb-forest"></span><span><b>Forest mist</b><small>Quiet pines · drifting fog</small></span><span class="checkmark">✓</span></button>
       </div>
+    </aside>
+
+    <aside class="panel focus-panel" id="focusPanel" aria-label="Focus settings" hidden>
+      <div class="panel-head"><div><span class="panel-kicker">FOCUS DESIGN</span><h2>Choose your pace.</h2></div><button class="panel-close" data-close="focusPanel" aria-label="Close focus settings">×</button></div>
+      <div class="focus-presets" role="group" aria-label="Focus duration presets">
+        <button class="focus-preset" data-focus-minutes="15">15 <small>MIN</small></button>
+        <button class="focus-preset active" data-focus-minutes="25">25 <small>MIN</small></button>
+        <button class="focus-preset" data-focus-minutes="45">45 <small>MIN</small></button>
+        <button class="focus-preset" data-focus-minutes="60">60 <small>MIN</small></button>
+        <button class="focus-preset" data-focus-minutes="90">90 <small>MIN</small></button>
+      </div>
+      <label class="custom-duration"><span>YOUR OWN DURATION</span><span class="custom-duration-input"><input id="focusCustomMinutes" type="number" min="5" max="180" value="25" inputmode="numeric" /><small>minutes</small></span></label>
+      <button class="panel-primary-action" id="applyCustomFocus">Set custom duration</button>
+      <div class="focus-summary"><div><b id="focusSessionCount">0</b><small>sessions today</small></div><div><b id="focusMinutesToday">0</b><small>focused minutes</small></div></div>
+      <button class="panel-primary-action start-deep-focus" id="startDeepFocus">Start deep focus <span>↗</span></button>
+      <p class="panel-note">Deep focus keeps the clock and timer visible while the rest of the interface steps away.</p>
     </aside>
 
     <aside class="panel music-panel" id="musicPanel" aria-label="Music options" hidden>
@@ -117,6 +147,18 @@
       <label class="upload-audio">Choose an audio file <input id="audioFile" type="file" accept="audio/*" /></label>
       <div class="custom-player" id="customPlayer" hidden><span id="audioName">Your audio</span><button id="audioToggle">Play</button><button id="audioStop">Stop</button><audio id="userAudio" loop></audio></div>
       <p class="panel-note">Use your own music or Spotify alongside CHRONOS. Audio playback may pause when your browser tab is inactive.</p>
+    </aside>
+
+    <aside class="panel journal-panel" id="journalPanel" aria-label="Time capsule journal" hidden>
+      <div class="panel-head"><div><span class="panel-kicker">TIME CAPSULE</span><h2>Keep a piece of today.</h2></div><button class="panel-close" data-close="journalPanel" aria-label="Close journal">×</button></div>
+      <div class="journal-prompt"><span id="journalToday">TODAY</span><small>A thought, a lesson, a small win. Save it here.</small></div>
+      <label class="journal-label" for="journalText">THIS MOMENT</label>
+      <textarea id="journalText" class="journal-textarea" rows="4" maxlength="2000" placeholder="What would you like to remember?"></textarea>
+      <div class="journal-compose-footer"><small><span id="journalCharCount">0</span> / 2000</small><button class="panel-primary-action" id="journalSave">Save this moment</button></div>
+      <div class="journal-history-head"><span>RECENT MOMENTS</span><span id="journalEntryCount">0 saved</span></div>
+      <div class="journal-entries" id="journalEntries"><p class="journal-empty">Your saved moments will live here.</p></div>
+      <button class="journal-export" id="journalExport">Export your time capsule <span>↓</span></button>
+      <p class="panel-note">Your journal stays in this browser. It is not uploaded or shared.</p>
     </aside>
 
     <aside class="panel settings-panel" id="settingsPanel" aria-label="Clock settings" hidden>

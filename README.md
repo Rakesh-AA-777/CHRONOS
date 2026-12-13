@@ -6,9 +6,10 @@ A cinematic, distraction-light 24-hour clock and focus space, built with plain H
 
 - Large live 24-hour clock with local date and timezone detection.
 - Fullscreen mode and keyboard shortcuts.
-- Three low-distraction scenes: Midnight Lake, Quiet Universe, and Last Light.
-- Browser-generated ambient soundscapes: Rain Room, Night Air, and Deep Space.
-- 25 / 45 / 60 / 15-minute focus timer with pause, reset, and completion state.
+- Six low-distraction environments: Midnight Lake, Quiet Universe, Last Light, Rain Window, Aurora Field, and Forest Mist. The scenes use slow CSS motion and remain lightweight.
+- Five browser-generated ambient soundscapes: Rain Room, Night Air, Deep Space, Ocean Swell, and Ember Room.
+- Focus sessions with 15 / 25 / 45 / 60 / 90-minute presets, custom 5–180-minute durations, deep-focus view, pause, reset, completion state, and local daily totals.
+- A private Time Capsule journal with dated entries, recent history, individual deletion, and JSON export.
 - Optional Spotify shortcut and local audio-file playback (audio files stay on your device).
 - Responsive desktop/mobile layout, saved preferences, and installable Chrome PWA support.
 - Static Vercel configuration; no backend, database, API keys, or paid services.
@@ -47,7 +48,13 @@ Open the HTTPS deployment in Chrome. Use the browser's install icon or menu → 
 - `Space` — start/pause focus timer
 - `M` — toggle ambient sound
 - `S` — open settings
+- `D` — toggle deep-focus view
 - `Esc` — close panels
+
+## Privacy and storage
+
+- Journal entries, focus totals, and preferences are stored locally in the browser. They are not sent to a server.
+- Use **Export your time capsule** in the journal panel to save a portable JSON backup. Clearing browser site data will remove the local copy.
 
 ## Notes
 
