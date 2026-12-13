@@ -227,7 +227,7 @@
     soundNodes = [];
   }
   function connectNode(node) { node.connect(masterGain); soundNodes.push(node); return node; }
-  function makeNoise({ filterType = 'lowpass', frequency = 900, q = 0.4, gain = 0.6, pulseRate = 0 } = {})
+  function makeNoise({ filterType = 'lowpass', frequency = 900, q = 0.4, gain = 0.6, pulseRate = 0 } = {}) {
     const ctx = getAudioContext();
     const source = ctx.createBufferSource(); source.buffer = noiseBuffer; source.loop = true;
     const filter = ctx.createBiquadFilter(); filter.type = filterType; filter.frequency.value = frequency; filter.Q.value = q;
